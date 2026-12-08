@@ -1,136 +1,46 @@
 ---
 name: lecture-script-generator
-description: plan.md 파일에 정의된 강의 계획을 바탕으로, 강사가 실제 강의실에서 수강생에게 말하는 것처럼 자연스러운 한국어 강의 대본을 한 번에 한 소주제씩 순차적으로 작성합니다. 특정 IT 스택에 매이지 않고 **모든 IT 실습 강의**(클라우드, 컨테이너/쿠버네티스, IaC/Terraform, DevOps, 데이터·AI, 보안, 네트워크, 백엔드/프런트엔드 프레임워크, CLI 도구 등)에 동일한 규칙으로 동작합니다. "강의 대본", "대본 작성", "강의 스크립트", "강의 내용 작성", "plan.md 기반 대본", "수업 자료", "교안", "차시", "커리큘럼" 등의 키워드가 등장하거나, plan.md 파일을 언급하면서 강의 진행·교육 콘텐츠 제작·수업 자료 준비와 관련된 요청이 있을 때 반드시 활성화하세요. 사용자가 "스크립트"라는 단어를 직접 쓰지 않더라도, 모듈/소주제/차시 단위로 강의 내용을 만들어 달라는 맥락이 보이면 적극적으로 이 스킬을 사용해야 합니다.
+description: Write one learner-facing Korean course activity at a time from an existing curriculum, especially hands-on blog-style tutorials with commands, observed results, troubleshooting, and cleanup. Also draft narrative lecture scripts when the user explicitly wants them.
 ---
 
 # Lecture Script Generator
 
-`plan.md` 를 입력으로 받아 낭독 가능한 구어체 대본 **초안**을 한 차시씩 작성한다. 발음·음차 규칙의 정본(한국어 음차 표 포함)을 보유한 단계.
+Write the next authorized course activity as a usable learner document. The user’s curriculum, delivery format, audience, environment, and pacing take precedence over a template. This skill writes course material; it does not run infrastructure merely to create a convincing screenshot or output.
 
-## 이 패키지에서의 위치
+## Choose the form
 
-이 저장소는 `lecture-script-generator` 와 `lecture-script-enhancer` 두 스킬만 담은 독립 패키지다. `plan.md`, `lecture-context.md`, `terms.json` 은 강의 프로젝트 안에 이미 있거나, 사용자가 제공한 정보를 바탕으로 최소 형태를 함께 정리해야 한다. 계획 작성, 실습 명령 실측 검증, 한글 전용 내레이션 정규화, 영상 렌더링은 이 스킬의 책임이 아니며 필요하면 외부 스킬이나 별도 도구로 이어 붙인다.
+- **Hands-on tutorial:** Use when the learner will execute commands, edit configuration, inspect a UI, or make a technical decision. Write for a learner who has the prerequisites stated in the course but no instructor beside them. Include only explanation needed to make the next action or interpret its result. Read [the tutorial quality guide](references/hands-on-tutorial.md).
+- **Narrative lecture script:** Use when the user requests spoken theory or narration. Read the existing `references/script-style-and-tone.md` and `references/lecture-templates.md` for this form. Do not convert a hands-on lesson into a narration script merely because the repository is named “script”.
 
-## 단일 책임 / 입출력
+If the user requests a tutorial-only course, do not create separate theory lessons. Treat conceptual explanation as part of the relevant execution step. A mixed activity can stay together when the explanation directly supports the work; do not pause to demand that the curriculum split it.
 
-- **입력**: `plan.md`, `lecture-context.md`, 프로젝트 루트 `terms.json`
-- **출력**: `modules/{NN}-{slug}/{X}.{Y}_{제목}.md` 차시별 대본 초안
+## Read before writing
 
-## 이 스킬이 하지 않는 것
+1. Read the complete current curriculum and schedule, relevant project context, prior completed activities, and any user-provided reference notes or projects. Inspect the reference **directly** before treating it as the quality baseline; do not infer its depth from a title or summary.
+2. Record the lesson's starting state and the exact state the next activity needs. Reuse the environment built in earlier activities. Check the target architecture, region, versions, resource names, and existing evidence rather than silently replacing them.
+3. Check current official documentation for a command, option, service behavior, or specification that may have changed. Prefer already validated project commands where they match the current environment. Keep official instructions, archived project output, and newly observed results distinct.
+4. Choose **one activity** from the plan. Draft and verify that activity before moving to the next. If the user authorized the whole course, continue the next activity after this review; do not turn the one-at-a-time quality cycle into repeated requests for permission.
 
-- 차시 구조·ID·시간 배분 설계 (→ lecture-plan-creator)
-- 명령 실측 검증 (→ lecture-lab-validator)
-- 낭독 가능성 정량 검증·"~요" 치환 (→ lecture-script-enhancer)
-- 한글 전용 낭독 스크립트 정규화 (→ lecture-narration-normalizer)
-- 영상·TTS 렌더 (→ lecture-video-builder)
-- 실습 차시 Notion 미러링 (→ lecture-notion-publisher). 이 스킬은 로컬 md 만 쓴다 — Notion 은 검증 끝난 뒤 별도 스킬이 한 방향 push.
+## Deliver the tutorial activity
 
-## 전체 파이프라인 — 차시 형식에 따라 갈라진다
+Make a connected, blog-style walkthrough. Use headings that name the learner's action or finding. Do not add a ritual learning-objectives, materials, minute-by-minute, or summary scaffold unless the user wants it. The reader should be able to answer:
 
-```
-0. lecture-plan-creator (plan.md)
-         │
-         ▼
-1. lecture-script-generator (이 스킬)
-         │
-    ┌────┴────────────────────────────┐
-    │                                  │
-  이론 차시                          실습 차시
-    │                                  │
-    ▼                                  ▼
-2. lecture-script-enhancer        2. lecture-lab-validator
-3. lecture-narration-normalizer   3. lecture-notion-publisher (선택 — Notion 미러)
-4. lecture-video-builder              │
-   → MP4 자동 렌더                   ▼
-                                     종료 → 강사가 직접 촬영
-```
+- Where am I working, what must already exist, and what values must I discover rather than copy?
+- What exact command, file content, or UI action do I perform, and why is each consequential input chosen?
+- Which output field, resource state, file, or screen confirms the action? What does a different result mean?
+- What one-variable comparison or before/after check demonstrates the mechanism, where useful?
+- If a likely failure occurs, how do I diagnose it without concealing the original error?
+- What changed, what evidence should I retain, and which resource must I clean up or hand to the next activity?
 
-실습 차시는 `lab-validator` 이후 **파이프라인을 벗어나 강사 손으로** 넘어간다. TTS·영상 렌더 대상이 아님.
+Put each command close to its purpose and result interpretation. Keep setup, state-changing, verification, and cleanup commands distinguishable. Use real paths and discoverable variables; mark values that depend on the learner's account or cluster. Never paste a credential or claim an example account-specific value is universal. A configuration excerpt must be complete enough to apply, and a destructive command must identify its exact target and prerequisites.
 
-## 핵심 원칙 (모든 결정의 통과 기준)
+Treat **15 minutes as the planning and review unit when the course specifies it**, not as prose to print in every activity. In a three-activity teaching period, put the three activity names in one schedule cell and keep the final 15-minute break in the schedule. Do not print `30~45분` or similar elapsed-range markers in the learner-facing body when the user excludes them. Estimate fit from learner actions and observation, not word count, download wait, or repeated commands. If the course requires hands-on time at least twice explanation time, reflect that in the work learners actually perform.
 
-이 스킬의 가치는 "교과서스러운 요약"이 아니라 "실제 강의실에서 들리는 강사의 목소리"를 글로 옮기는 데 있다. 모든 결정은 다음 세 가지 기준을 통과해야 한다.
+## Evidence and review
 
-1. **이걸 강사가 입으로 말할 수 있는가?** — 호흡, 말맛, 자연스러움.
-2. **수강생이 이미 들은 이야기를 또 듣게 되지는 않는가?** — 전체 커리큘럼 안에서의 위치 인식.
-3. **사용자가 지정한 출력 구조와 환경 스택을 그대로 따르고 있는가?** — 강의마다 다른 컨텍스트.
+- Label archived or newly measured outputs with their source, date, environment, command, and relevant conditions. Mark an unrun result as **expected**; never turn expected text into “observed” evidence.
+- Test local syntax and lightweight parsing when possible. Distinguish that from live cloud or GPU execution. If a required live test cannot be run, write the exact verification command and expected decision field, and leave its result unverified.
+- Compare the draft with the current plan, the preceding activity's final state, and the next activity's prerequisites. Inspect every command, parameter, output explanation, error branch, and cleanup target. Correct omissions before saving.
+- Save one activity in the course's established file layout and report the path plus what was actually verified. A full-course request remains active until all activities and final schedule reconciliation are complete.
 
-## 작업 시작 시 반드시 할 일 (이 순서를 절대 건너뛰지 말 것)
-
-1. **`plan.md`를 먼저 끝까지 읽는다.** 전체 모듈 수, 모듈별 소주제 수, 학습 목표, 차시 배분, 폴더 구조 예시(있다면)를 파악한다.
-2. **강의 컨텍스트 파일을 확인한다.** 프로젝트 루트에 `lecture-context.md`, `course-context.md`, `CONTEXT.md` 같은 보조 파일이 있다면 함께 읽어 강의 특화 정보(실습 환경, 도구 버전, 청중 수준 등)를 파악한다.
-3. **`terms.json` 을 읽는다.** 발음·음차 정본. 없으면 사용자에게 알리고, 해당 강의에 필요한 최소 사전을 함께 만든 뒤 진행한다. → 상세: `references/script-style-and-tone.md`
-4. **이미 작성된 결과물을 스캔한다.** 출력 디렉터리에서 기존 파일 목록과 마지막으로 작성된 소주제 ID를 파악. 이미 작성된 소주제는 다시 쓰지 않는다.
-5. **이번에 쓸 소주제 ID와 제목을 사용자에게 명확히 알린다.** "전체 N개 소주제 중 X번째 'OOO'를 작성하겠습니다" 형식으로 안내하고 작성을 시작한다.
-
-## 한 차시 = 이론 전용 또는 실습 전용 — 두 형식의 출력이 전혀 다르다
-
-이 스킬은 **한 차시의 형식(`이론` 또는 `실습`)에 따라 두 가지 완전히 다른 산출물**을 만든다. plan.md 의 차시 표에서 형식이 `이론+실습` 으로 적혀 있으면 **대본 작성을 중단하고 사용자에게 차시 쪼개기를 먼저 요청**한다. (정책 정본 → `lecture-plan-creator` 참조.)
-
-### 이론 차시 (형식: 이론, 섹션 이모지 📌 / 🎬 / 📖 / 🔑 / 🔜)
-
-- **산출물**: TTS 낭독을 전제로 하는 **완전 구어체 낭독 대본**
-- **후속 파이프라인**: `lecture-script-enhancer` → `lecture-narration-normalizer` → `lecture-video-builder` (풀 자동 렌더)
-- **강사 촬영**: 없음. 강사는 이 차시를 녹화하지 않는다
-- **작성 방침**: 문단형 구어체, 강사 호흡·추임새·비유·Q&A 흐름. 🧪 / 🧰 / 🖥️ 섹션은 **쓰지 않는다** — 손으로 해볼 게 있으면 그 주제는 실습 차시로 뽑혀 있어야 한다.
-
-### 실습 차시 (형식: 실습, 섹션 이모지 🧪 / 🧰 / 🖥️ / `[실습·강사 직접 촬영]` 태그)
-
-- **산출물**: 강사가 직접 촬영할 때 모니터에 띄워놓고 따라 할 **랩 문서(Lab Reference)**
-- **후속 파이프라인**: `lecture-lab-validator` **까지만**. 검증이 끝나면 강사 손에 넘어가 촬영·편집한다
-- **강사 촬영**: **강사 본인이 직접** 터미널·브라우저 화면을 녹화하고 **본인 목소리로 해설**. 이 파이프라인은 실습 차시에 대해 TTS·영상 렌더를 수행하지 않는다
-- **작성 방침**: TTS 를 위한 구어체 문장이 아니라 **명령·출력·검증 절차가 선명한 랩 가이드**. 강사는 이 문서를 훑으면서 어디서 무엇을 설명할지 스스로 결정한다
-
-> 차시 형식별 작성 규칙·8요소·혼합 차시 거부 절차의 상세 → `references/workflow-rules.md`
-> 이론·실습 템플릿 전문 + 모듈 README 템플릿 + 헤더 레벨 가이드 → `references/lecture-templates.md`
-
-## 한 번에 하나의 소주제만
-
-여러 소주제를 한꺼번에 묶어서 쓰지 마세요. 사용자가 "전체 다 써줘", "160개 다 돌려줘" 같은 요청을 해도, **한 소주제를 작성한 뒤 멈추고 다음 지시를 기다린다.** 이유:
-
-- 한 소주제씩 사용자가 검토해야 톤·깊이·길이를 조정할 수 있음.
-- 여러 개를 한 번에 쓰면 뒤쪽 소주제일수록 품질이 떨어지고, 중복 검사도 부정확.
-- 컨텍스트 윈도우 안에서 직전 결과물을 정확히 참조하기 위함.
-
-작성 완료 후 마지막에 다음 형식으로 진행 상황을 보고하고, 사용자가 "다음", "계속", "이어서" 등으로 지시할 때까지 대기한다.
-
-```
-이번에 작성한 소주제: [모듈번호]-[소주제번호]. [제목]
-저장 위치: [절대 경로]
-지금까지 작성 완료: M개 / 전체 N개
-다음 소주제: [다음 ID]. [다음 제목]
-
-이어서 진행할까요?
-```
-
-## 발음·음차 / 종결어미 — 정본 위치
-
-- **발음·음차 규칙 정본** (terms.json 사용법, 숫자/약어/특수문자/HTTP 메서드/한국 실무자 발음 표/한·영 병렬 표기 금지/신규 용어 설명) → `references/script-style-and-tone.md` §1
-- **종결어미 작성 지침** (기본 "~습니다" 합쇼체, "~요" 예외 3종 금지) → `references/script-style-and-tone.md` §2
-- **대본 작성 스타일 (강사 톤) / 코드 작성 원칙 / 시각 자료 활용** → `references/script-style-and-tone.md` §3-5
-
-이 정본은 enhancer·video-builder 등 다른 스킬이 포인터로만 가리키므로, 변경 시 본 스킬에서만 수정한다.
-
-## 사용자(주군) 응대 규칙
-
-- **사용자에게는 공손한 말투**를 쓴다. ("주군", "~하겠습니다", "~를 작성해 드렸습니다" 등 사용자가 선호하는 호칭과 어투를 유지)
-- **대본 본문은 수강생을 향한 강사 톤**으로 쓴다. 두 톤을 절대 섞지 마라 — 사용자에게 보고할 때와 대본을 쓸 때를 명확히 구분한다.
-- 진행 보고는 위에서 정의한 형식대로, 사용자가 다음 지시를 내릴 때까지 자동으로 다음 소주제로 넘어가지 않는다.
-
-## 안티패턴 — 지키지 않으면 가치가 무너지는 것들
-
-- ❌ `plan.md`에 명시되지 않은 소주제를 임의로 추가. 빠진 주제가 있다고 판단되면 사용자에게 먼저 의견을 묻는다.
-- ❌ 추정·부정확 정보를 쓰는 것. 최신 버전·기능·API 등이 의심스러우면 웹 검색으로 확인.
-- ❌ **대본 본문에 "15분", "30분", "한 시간" 같은 시간 수치를 쓰는 것.** 분량은 강사가 현장에서 유연하게 늘리고 줄이도록 시간 멘트가 새지 않게 한다. 메타 라인(`> 형식: 실습` 등)에도 시간 수치는 빼고 형식만 남긴다.
-- ❌ **대본 본문에서 차시·모듈 번호를 직접 언급.** "1-3에서", "Module 6에서", "3-18 때 설치한" 같은 표현은 커리큘럼이 재편되면 깨진다. 대신 **"앞선 차시에서", "다음 차시에서", "이후 자동 스케일 다룰 때"** 같이 **관계·주제 기반 추상 참조**로 쓴다. 차시 헤더·파일명·메타 표기 등 **문서 네비게이션 용도**는 번호 유지.
-- ❌ **여러 명령을 한 코드 블록에 묶기.** 한 블록에 명령 5줄 이상이 들어가면 강사가 "한 번에 실행하고 결과만 보는" 모드가 된다. 명령 1~3개씩 작은 블록으로 쪼개고, 블록 위에는 **"왜 이 명령을 치는지" 도입 한 줄**, 아래에는 **출력 해설 한 문단** 의무. 검증 명령(`get`/`describe`/`logs`)과 정리 명령(`delete`)은 항상 별도 블록. 단 **YAML 정의 한 덩어리**, **셸 환경변수 export 묶음**, **출력이 의미 없는 setup 두세 줄** 은 한 블록 OK.
-- ❌ `plan.md`에 명시된 학습 목표를 **무시**하고 임의로 만들어 내는 것.
-- ❌ **출력 모드를 작업 도중에 바꾸는 것.** 한 강의 안에서는 처음 정한 모드로 끝까지 간다.
-- ❌ **강의 컨텍스트(환경 스택)를 도중에 갈아타는 것.** 더 좋아 보이는 다른 도구로 바꾸지 마라 — 수강생 입장에서 환경이 바뀌면 실습이 깨진다.
-- ❌ **혼합 차시(이론+실습) 그대로 작성.** plan 쪽에서 먼저 쪼개도록 사용자에게 요청한다.
-
-## References (상세 가이드)
-
-- `references/script-style-and-tone.md` — 발음·음차 정본 (terms.json·숫자·약어·HTTP·한국 실무자 발음 표·신규 용어 설명) + 종결어미 ~습니다 + 대본 강사 톤 + 코드 작성 원칙 + 시각 자료
-- `references/lecture-templates.md` — 모듈 README + 이론 차시 템플릿 A + 실습 차시 템플릿 B + 실습 8요소 + 실습 단위 문서 예시 + 헤더 레벨 가이드
-- `references/workflow-rules.md` — 차시 형식별 작성 규칙 (이론 전용/실습 전용) + 혼합 차시 거부 절차 + 중복 방지 + 강의 컨텍스트 활용 + 파일 저장 규칙
+Do not invent capabilities for hardware that has not run them. For a G7-based course, unsupported features may be explained as a short overview or comparison, with no fake local exercise. The course-specific reference and official source determine exact support.
