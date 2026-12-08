@@ -1,19 +1,57 @@
-# Claude Lecture Skills
+# Claude Lecture Script Skills
 
-한국어 IT 강의의 **실습 튜토리얼**과 **낭독 대본**을 차시 단위로 작성·검토하는 두 스킬입니다.
+한국어 IT 강의 대본의 **작성**과 **낭독 고도화**만 떼어낸 Claude Code 스킬 패키지입니다.
+
+원본 `claude-lecture-skills` 묶음에서 `lecture-script-generator` 와 `lecture-script-enhancer` 두 스킬만 독립적으로 관리하기 위한 저장소입니다. 계획 수립, 실습 검증, 내레이션 정규화, 영상 렌더링은 이 저장소의 책임이 아닙니다.
+
+## 포함된 스킬
 
 | 스킬 | 역할 |
 |---|---|
-| `lecture-script-generator` | 현재 커리큘럼과 선행 실습 상태를 읽고 다음 활동 하나의 독자용 원고를 작성 |
-| `lecture-script-enhancer` | 기존 활동의 명령·근거·출력 해석·대조·오류 대응·회수 또는 낭독 흐름을 검토하고 보강 |
+| [`lecture-script-generator`](skills/lecture-script-generator/) | `plan.md`, `lecture-context.md`, `terms.json` 을 읽어 차시별 한국어 강의 대본 초안을 작성합니다. 이론 차시는 낭독 대본, 실습 차시는 강사용 랩 문서로 나눕니다. |
+| [`lecture-script-enhancer`](skills/lecture-script-enhancer/) | 작성된 **이론 차시** 대본을 강사가 그대로 읽을 수 있는 구어체 최종 대본으로 확장하고 정규화합니다. |
 
-실습 요청에서는 블로그형 튜토리얼이 기본입니다. 독립 이론 대본과 TTS는 사용자가 요청한 경우에만 다룹니다. 한 번에 한 활동을 작성하고 검토하지만, 전체 과정 작성을 이미 요청받았다면 다음 활동로 이어갑니다.
+## 입력 계약
 
-## 입력과 품질 기준
+두 스킬은 강의 프로젝트 루트에 아래 파일이 있다고 가정합니다.
 
-현재 계획과 시간표, 프로젝트의 실습 환경, 앞서 완성한 활동, 사용자가 지정한 참조 노트를 직접 읽습니다. 기존 강사의 실행 기록과 예상 출력을 구분합니다. 한 활동의 흐름은 **입력 선택 → 실행 → 원본 결과 읽기 → 비교 → 오류 대응 → 회수 또는 다음 활동 인계**입니다. 실습 명령과 결과의 품질 기준은 [튜토리얼 가이드](skills/lecture-script-generator/references/hands-on-tutorial.md)에 있습니다.
+| 파일 | 설명 |
+|---|---|
+| `plan.md` | 강의 전체 목차, 모듈/차시 ID, 각 차시 형식(`이론` 또는 `실습`), 학습 목표, 폴더 구조를 담은 단일 진실 원본 |
+| `lecture-context.md` | 수강생 수준, 실습 환경, 도구 버전, 강의 톤 같은 보조 맥락 |
+| `terms.json` | 영문 용어, 숫자, 약어를 한국어 낭독용 표기로 고정하는 사전 |
 
-15분 활동은 내부 작성·검토 단위로 사용할 수 있습니다. 수업 표에서 3개 활동과 휴식 15분을 배치하더라도 본문에 경과 시간 구간을 반복할 필요는 없습니다. 특정 GPU나 클라우드 실행을 검증하지 않았다면 그 사실을 명시하고 검증 명령만 제공합니다.
+`terms.json` 의 최소 형태:
+
+```json
+{
+  "version": 1,
+  "domain": "course-domain",
+  "terms": [
+    {
+      "display": "HTTPS",
+      "tts": "에이치티티피에스",
+      "aliases": [],
+      "note": "필요 시"
+    }
+  ],
+  "number_reading_rule": "네 자리 숫자는 천 단위로 읽는다.",
+  "acronym_reading_rule": "영문 약어는 한국 실무 발음으로 낱자 음차한다."
+}
+```
+
+## 권장 흐름
+
+```text
+plan.md / lecture-context.md / terms.json 준비
+        ↓
+lecture-script-generator
+        ↓
+이론 차시: lecture-script-enhancer
+실습 차시: 별도 실측 검증 후 강사 직접 촬영
+```
+
+이 저장소는 두 스킬을 작게 유지하는 것이 목적입니다. 더 큰 파이프라인을 쓰는 경우에는 계획 작성, 실습 명령 실측 검증, 한글 전용 내레이션 정규화, 영상 렌더링 단계를 별도 도구나 별도 스킬로 연결하세요.
 
 ## 설치
 
@@ -23,6 +61,43 @@ cd claude-lecture-script-skills
 ./install.sh
 ```
 
-기본 설치는 `~/.claude/skills/`에 심볼릭 링크를 만듭니다. `./install.sh --copy`는 파일을 복사합니다. Codex에서는 두 디렉터리를 `~/.codex/skills/`에 배치할 수 있습니다. 기존 설치본을 덮어쓰기 전에는 사용자별 추가 지침과 참조 파일을 비교하세요.
+기본 설치는 `~/.claude/skills/` 아래에 심볼릭 링크를 만듭니다. 저장소를 `git pull` 하면 링크된 스킬도 바로 업데이트됩니다.
 
-라이선스: MIT.
+### 설치 옵션
+
+| 명령 | 동작 |
+|---|---|
+| `./install.sh` | 심볼릭 링크 설치 |
+| `./install.sh --copy` | 실제 파일 복사 |
+| `./install.sh --uninstall` | 설치된 두 스킬 제거 |
+| `./install.sh --dir <경로>` | 기본값 대신 지정 경로에 설치 |
+| `ASSUME_YES=1 ./install.sh` | 기존 항목 덮어쓰기 질문 생략 |
+
+### 수동 설치
+
+```bash
+mkdir -p ~/.claude/skills
+ln -s "$(pwd)/skills/lecture-script-generator" ~/.claude/skills/lecture-script-generator
+ln -s "$(pwd)/skills/lecture-script-enhancer" ~/.claude/skills/lecture-script-enhancer
+```
+
+심볼릭 링크가 아닌 복사본을 원하면:
+
+```bash
+cp -R skills/lecture-script-generator ~/.claude/skills/
+cp -R skills/lecture-script-enhancer ~/.claude/skills/
+```
+
+## 사용 예
+
+```text
+/lecture-script-generator plan.md 순서대로 다음 이론 차시 하나 작성해
+```
+
+```text
+/lecture-script-enhancer modules/01-intro/1.1_컨테이너가-왜-필요한가.md 를 낭독 가능한 최종 대본으로 고도화해줘
+```
+
+## 라이선스
+
+MIT.
